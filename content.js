@@ -58,6 +58,7 @@ function injectZapButton(likeBtn, pubkey, lud16) {
     }
   })
 
+  if (!likeBtn.parentNode) return
   likeBtn.parentNode.insertAdjacentElement('afterend', btn)
 }
 
