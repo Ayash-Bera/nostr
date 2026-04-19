@@ -1,0 +1,25 @@
+#nostr-zap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  margin-left: 8px;
+  background: #9945FF;
+  color: #fff;
+  border: none;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+
+#nostr-zap-btn:hover:not(:disabled) {
+  background: #7c35d4;
+}
+
+#nostr-zap-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
