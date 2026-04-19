@@ -17,11 +17,12 @@ function fetchKind0(pubkey) {
     }
 
     ws.onmessage = (evt) => {
-      const msg = JSON.parse(evt.data)
+      let msg
+      try { msg = JSON.parse(evt.data) } catch { return }
       if (msg[0] === 'EVENT' && msg[1] === 'k0' && msg[2].kind === 0) {
         clearTimeout(timer)
         ws.close()
-        resolve(JSON.parse(msg[2].content))
+        try { resolve(JSON.parse(msg[2].content)) } catch { reject(new Error('bad content json')) }
       }
       if (msg[0] === 'EOSE') {
         clearTimeout(timer)
@@ -66,11 +67,15 @@ async function handleGetInvoice(lud16, amountMsats, signedEvent) {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'LOOKUP') {
-    handleLookup(msg.handle).then(sendResponse)
+    handleLookup(msg.handle)
+      .then(sendResponse)
+      .catch(() => sendResponse({ error: 'lookup_failed' }))
     return true
   }
   if (msg.type === 'GET_INVOICE') {
-    handleGetInvoice(msg.lud16, msg.amountMsats, msg.signedEvent).then(sendResponse)
+    handleGetInvoice(msg.lud16, msg.amountMsats, msg.signedEvent)
+      .then(sendResponse)
+      .catch(() => sendResponse({ error: 'invoice_failed' }))
     return true
   }
 })
