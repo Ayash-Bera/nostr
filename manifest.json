@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Nostr Zap",
+  "version": "0.1.0",
+  "description": "Zap content on x.com with Bitcoin Lightning via Nostr",
+  "content_scripts": [{
+    "matches": ["https://x.com/*/status/*"],
+    "js": ["content.js"],
+    "css": ["content.css"]
+  }],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "host_permissions": [
+    "https://nostr.directory/*",
+    "wss://relay.damus.io/*",
+    "https://*/*"
+  ],
+  "permissions": ["storage"],
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
