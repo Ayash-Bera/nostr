@@ -96,6 +96,7 @@ function tryInject() {
 }
 
 const observer = new MutationObserver(() => {
+  if (!chrome.runtime?.id) { observer.disconnect(); return }
   if (!document.getElementById('nostr-zap-btn')) tryInject()
 })
 
