@@ -1,9 +1,3 @@
-// Inject inpage.js into main world so window.nostr + window.webln are accessible
-const _s = document.createElement('script')
-_s.src = chrome.runtime.getURL('inpage.js')
-;(document.head || document.documentElement).appendChild(_s)
-_s.onload = () => _s.remove()
-
 let _msgId = 0
 function pageCall(type, data) {
   return new Promise((resolve) => {
