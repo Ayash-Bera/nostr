@@ -2,8 +2,10 @@ let _msgId = 0
 function pageCall(type, data) {
   return new Promise((resolve) => {
     const id = ++_msgId
+    const responseType = type + '_RESULT'
     function handler(evt) {
       if (evt.source !== window || !evt.data.__nostrZap || evt.data.id !== id) return
+      if (evt.data.type !== responseType) return
       window.removeEventListener('message', handler)
       resolve(evt.data)
     }
