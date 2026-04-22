@@ -1,3 +1,23 @@
+// Inject inpage.js into main world so window.nostr + window.webln are accessible
+const _s = document.createElement('script')
+_s.src = chrome.runtime.getURL('inpage.js')
+;(document.head || document.documentElement).appendChild(_s)
+_s.onload = () => _s.remove()
+
+let _msgId = 0
+function pageCall(type, data) {
+  return new Promise((resolve) => {
+    const id = ++_msgId
+    function handler(evt) {
+      if (evt.source !== window || !evt.data.__nostrZap || evt.data.id !== id) return
+      window.removeEventListener('message', handler)
+      resolve(evt.data)
+    }
+    window.addEventListener('message', handler)
+    window.postMessage({ __nostrZap: true, id, type, ...data }, '*')
+  })
+}
+
 function buildZapRequest(recipientPubkey, amountMsats) {
   return {
     kind: 9734,
@@ -20,8 +40,8 @@ function injectZapButton(likeBtn, pubkey, lud16) {
   btn.title = 'Send a Lightning zap via Nostr'
 
   btn.addEventListener('click', async () => {
-    if (!window.nostr) { alert('Install Alby wallet to zap'); return }
-    if (!window.webln) { alert('Install Alby wallet to zap'); return }
+    const check = await pageCall('CHECK')
+    if (!check.hasNostr || !check.hasWebln) { alert('Install Alby wallet to zap'); return }
 
     const input = prompt('Zap amount in sats (default 1000):', '1000')
     if (input === null) return
@@ -34,7 +54,9 @@ function injectZapButton(likeBtn, pubkey, lud16) {
 
     try {
       const zapRequest = buildZapRequest(pubkey, amountMsats)
-      const signedEvent = await window.nostr.signEvent(zapRequest)
+      const signResult = await pageCall('SIGN', { event: zapRequest })
+      if (signResult.error) throw new Error(signResult.error)
+      const signedEvent = signResult.signed
 
       btn.textContent = '⚡ Fetching invoice...'
       const response = await chrome.runtime.sendMessage({
@@ -47,8 +69,9 @@ function injectZapButton(likeBtn, pubkey, lud16) {
       if (response.error) { alert(`Could not fetch payment info: ${response.error}`); btn.textContent = '⚡ Zap'; btn.disabled = false; return }
 
       btn.textContent = '⚡ Paying...'
-      await window.webln.enable()
-      await window.webln.sendPayment(response.invoice)
+      const payResult = await pageCall('PAY', { invoice: response.invoice })
+      if (payResult.error) throw new Error(payResult.error)
+
       btn.textContent = '⚡ Zapped!'
       setTimeout(() => { btn.textContent = '⚡ Zap'; btn.disabled = false }, 3000)
     } catch (err) {
