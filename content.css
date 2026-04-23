@@ -1,22 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');
+
 #nostr-zap-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   margin-left: 8px;
-  background: #9945FF;
+  background: linear-gradient(135deg, #bf8fd4 0%, #7c3aed 100%);
   color: #fff;
   border: none;
   border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
   cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s;
+  font-family: 'Dancing Script', cursive;
+  transition: opacity 0.15s;
 }
 
 #nostr-zap-btn:hover:not(:disabled) {
-  background: #7c35d4;
+  opacity: 0.82;
 }
 
 #nostr-zap-btn:disabled {
