@@ -1,5 +1,42 @@
 import { parseNip05, lud16ToHttpUrl } from './lib/nostr.js'
 
+self.addEventListener('activate', e => e.waitUntil(self.registration.navigationPreload?.disable()))
+
+const FS_PROJECT = 'YOUR_PROJECT_ID'
+const FS_KEY = 'YOUR_API_KEY'
+const CACHE_TTL = 86400000
+
+// YouTube @handle → nostr.directory handle for creators whose handles differ across platforms.
+// Firestore (PR 2) replaces this with a proper cross-platform mapping at scale.
+const YOUTUBE_HANDLE_MAP = {
+  'thejackmallersshow': 'jackmallers',
+  'aantonop': 'aantonop'
+}
+
+async function getCached(handle) {
+  const key = `lk_${handle}`
+  const store = await chrome.storage.local.get(key)
+  const entry = store[key]
+  if (entry && Date.now() - entry.ts < CACHE_TTL) return { pubkey: entry.pubkey, lud16: entry.lud16 }
+  return null
+}
+
+async function setCache(handle, data) {
+  await chrome.storage.local.set({ [`lk_${handle}`]: { ...data, ts: Date.now() } })
+}
+
+async function fetchFromFirestore(handle) {
+  const url = `https://firestore.googleapis.com/v1/projects/${FS_PROJECT}/databases/(default)/documents/handles/${encodeURIComponent(handle)}?key=${FS_KEY}`
+  const res = await fetch(url).catch(() => null)
+  if (!res?.ok) return null
+  const doc = await res.json().catch(() => null)
+  if (!doc || doc.error || !doc.fields) return null
+  return {
+    pubkey: doc.fields.pubkey?.stringValue ?? null,
+    lud16: doc.fields.lud16?.stringValue ?? ''
+  }
+}
+
 async function fetchPubkey(handle) {
   const res = await fetch(`https://nostr.directory/.well-known/nostr.json?name=${handle}`)
   if (!res.ok) return null
@@ -35,14 +72,27 @@ function fetchKind0(pubkey) {
   })
 }
 
-async function handleLookup(handle) {
-  const pubkey = await fetchPubkey(handle)
+async function handleLookup(handle, platform) {
+  const resolvedHandle = (platform === 'youtube' && YOUTUBE_HANDLE_MAP[handle]) || handle
+
+  const cached = await getCached(resolvedHandle)
+  if (cached) return cached
+
+  const fsResult = await fetchFromFirestore(resolvedHandle)
+  if (fsResult?.pubkey) {
+    await setCache(resolvedHandle, fsResult)
+    return fsResult
+  }
+
+  const pubkey = await fetchPubkey(resolvedHandle)
   if (!pubkey) return { error: 'not_found' }
 
-  const metadata = await fetchKind0(pubkey)
-  if (!metadata.lud16) return { error: 'no_lud16' }
+  const metadata = await fetchKind0(pubkey).catch(() => null)
+  if (!metadata?.lud16) return { error: 'no_lud16' }
 
-  return { pubkey, lud16: metadata.lud16 }
+  const result = { pubkey, lud16: metadata.lud16 }
+  await setCache(resolvedHandle, result)
+  return result
 }
 
 async function handleGetInvoice(lud16, amountMsats, signedEvent) {
@@ -67,7 +117,7 @@ async function handleGetInvoice(lud16, amountMsats, signedEvent) {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'LOOKUP') {
-    handleLookup(msg.handle)
+    handleLookup(msg.handle, msg.platform)
       .then(sendResponse)
       .catch(() => sendResponse({ error: 'lookup_failed' }))
     return true

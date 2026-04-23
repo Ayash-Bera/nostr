@@ -27,12 +27,48 @@ function buildZapRequest(recipientPubkey, amountMsats) {
   }
 }
 
-function injectZapButton(likeBtn, pubkey, lud16) {
+const twitterAdapter = {
+  matchHost: (h) => h === 'x.com' || h === 'twitter.com',
+  extractHandle: () => window.location.pathname.split('/')[1] || null,
+  getAnchor: () => document.querySelector('[data-testid="like"]'),
+  insert: (anchor, btn) => { if (anchor.parentNode) anchor.parentNode.insertAdjacentElement('afterend', btn) }
+}
+
+const youtubeAdapter = {
+  matchHost: (h) => h === 'www.youtube.com',
+  extractHandle: () => {
+    const path = window.location.pathname
+    if (path.startsWith('/@')) return path.slice(2).split('/')[0]
+    const link = document.querySelector('ytd-video-owner-renderer a[href*="/@"]')
+    if (!link) return null
+    const m = link.getAttribute('href').match(/@([^/?&]+)/)
+    return m ? m[1] : null
+  },
+  getAnchor: () =>
+    document.querySelector('like-button-view-model button') ||
+    document.querySelector('#segmented-like-button button') ||
+    document.querySelector('#subscribe-button'),
+  insert: (anchor, btn) => {
+    // #subscribe-button is a container div — insert after it directly
+    // like-button-view-model button is the actual button — insert after its parent
+    const target = anchor.id === 'subscribe-button' ? anchor : anchor.parentNode
+    if (target) target.insertAdjacentElement('afterend', btn)
+  }
+}
+
+function getAdapter() {
+  const host = window.location.hostname
+  if (twitterAdapter.matchHost(host)) return twitterAdapter
+  if (youtubeAdapter.matchHost(host)) return youtubeAdapter
+  return null
+}
+
+function injectZapButton(anchor, pubkey, lud16, adapter) {
   if (document.getElementById('nostr-zap-btn')) return
 
   const btn = document.createElement('button')
   btn.id = 'nostr-zap-btn'
-  btn.textContent = '⚡ Zap'
+  btn.textContent = 'Zap'
   btn.title = 'Send a Lightning zap via Nostr'
 
   btn.addEventListener('click', async () => {
@@ -46,7 +82,7 @@ function injectZapButton(likeBtn, pubkey, lud16) {
     const amountMsats = sats * 1000
 
     btn.disabled = true
-    btn.textContent = '⚡ Signing...'
+    btn.textContent = 'Signing...'
 
     try {
       const zapRequest = buildZapRequest(pubkey, amountMsats)
@@ -54,7 +90,8 @@ function injectZapButton(likeBtn, pubkey, lud16) {
       if (signResult.error) throw new Error(signResult.error)
       const signedEvent = signResult.signed
 
-      btn.textContent = '⚡ Fetching invoice...'
+      btn.textContent = 'Fetching invoice...'
+      if (!chrome.runtime?.id) { alert('Extension reloaded — refresh this page'); btn.textContent = 'Zap'; btn.disabled = false; return }
       const response = await chrome.runtime.sendMessage({
         type: 'GET_INVOICE',
         lud16,
@@ -62,36 +99,43 @@ function injectZapButton(likeBtn, pubkey, lud16) {
         signedEvent
       })
 
-      if (response.error) { alert(`Could not fetch payment info: ${response.error}`); btn.textContent = '⚡ Zap'; btn.disabled = false; return }
+      if (response.error) { alert(`Could not fetch payment info: ${response.error}`); btn.textContent = 'Zap'; btn.disabled = false; return }
 
-      btn.textContent = '⚡ Paying...'
+      btn.textContent = 'Paying...'
       const payResult = await pageCall('PAY', { invoice: response.invoice })
       if (payResult.error) throw new Error(payResult.error)
 
-      btn.textContent = '⚡ Zapped!'
-      setTimeout(() => { btn.textContent = '⚡ Zap'; btn.disabled = false }, 3000)
+      btn.textContent = 'Zapped!'
+      setTimeout(() => { btn.textContent = 'Zap'; btn.disabled = false }, 3000)
     } catch (err) {
       alert(`Zap failed: ${err.message}`)
-      btn.textContent = '⚡ Zap'
+      btn.textContent = 'Zap'
       btn.disabled = false
     }
   })
 
-  if (!likeBtn.parentNode) return
-  likeBtn.parentNode.insertAdjacentElement('afterend', btn)
+  adapter.insert(anchor, btn)
 }
 
 function tryInject() {
-  const handle = window.location.pathname.split('/')[1]
+  const adapter = getAdapter()
+  if (!adapter) return
+
+  const handle = adapter.extractHandle()
   if (!handle) return
 
-  const likeBtn = document.querySelector('[data-testid="like"]')
-  if (!likeBtn) return
+  const anchor = adapter.getAnchor()
+  if (!anchor) return
 
-  chrome.runtime.sendMessage({ type: 'LOOKUP', handle }, (res) => {
+  if (document.getElementById('nostr-zap-btn')) return
+
+  const platform = youtubeAdapter.matchHost(window.location.hostname) ? 'youtube' : 'twitter'
+  chrome.runtime.sendMessage({ type: 'LOOKUP', handle, platform }, (res) => {
     if (chrome.runtime.lastError) return
     if (!res || res.error) return
-    injectZapButton(likeBtn, res.pubkey, res.lud16)
+    const anchor2 = adapter.getAnchor()
+    if (!anchor2) return
+    injectZapButton(anchor2, res.pubkey, res.lud16, adapter)
   })
 }
 
@@ -102,3 +146,11 @@ const observer = new MutationObserver(() => {
 
 observer.observe(document.body, { childList: true, subtree: true })
 tryInject()
+
+if (window.location.hostname === 'www.youtube.com') {
+  window.addEventListener('yt-navigate-finish', () => {
+    const existing = document.getElementById('nostr-zap-btn')
+    if (existing) existing.remove()
+    setTimeout(tryInject, 500)
+  })
+}

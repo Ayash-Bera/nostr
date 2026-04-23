@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Nostr Zap",
-  "version": "0.1.0",
-  "description": "Zap content on x.com with Bitcoin Lightning via Nostr",
+  "version": "0.2.0",
+  "description": "Zap content on x.com and YouTube with Bitcoin Lightning via Nostr",
   "content_scripts": [
     {
       "matches": ["https://x.com/*/status/*"],
@@ -11,6 +11,16 @@
     },
     {
       "matches": ["https://x.com/*/status/*"],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    },
+    {
+      "matches": ["https://www.youtube.com/@*", "https://www.youtube.com/watch*"],
+      "js": ["inpage.js"],
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.youtube.com/@*", "https://www.youtube.com/watch*"],
       "js": ["content.js"],
       "css": ["content.css"]
     }
