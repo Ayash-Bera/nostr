@@ -32,6 +32,8 @@
   "host_permissions": [
     "https://nostr.directory/*",
     "wss://relay.damus.io/*",
+    "wss://relay.primal.net/*",
+    "wss://nos.lol/*",
     "https://*/*"
   ],
   "permissions": ["storage"],

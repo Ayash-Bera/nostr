@@ -20,7 +20,7 @@ function buildZapRequest(recipientPubkey, amountMsats) {
     content: '',
     tags: [
       ['p', recipientPubkey],
-      ['relays', 'wss://relay.damus.io'],
+      ['relays', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.damus.io'],
       ['amount', String(amountMsats)]
     ],
     created_at: Math.floor(Date.now() / 1000)

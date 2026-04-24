@@ -44,9 +44,11 @@ async function fetchPubkey(handle) {
   return parseNip05(json, handle)
 }
 
-function fetchKind0(pubkey) {
+const RELAYS = ['wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.damus.io']
+
+function fetchKind0FromRelay(pubkey, relayUrl) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket('wss://relay.damus.io')
+    const ws = new WebSocket(relayUrl)
     const timer = setTimeout(() => { ws.close(); reject(new Error('timeout')) }, 10000)
 
     ws.onopen = () => {
@@ -70,6 +72,17 @@ function fetchKind0(pubkey) {
 
     ws.onerror = () => { clearTimeout(timer); ws.close(); reject(new Error('ws error')) }
   })
+}
+
+async function fetchKind0(pubkey) {
+  for (const relay of RELAYS) {
+    try {
+      return await fetchKind0FromRelay(pubkey, relay)
+    } catch {
+      // try next relay
+    }
+  }
+  throw new Error('all relays failed')
 }
 
 async function handleLookup(handle, platform) {
